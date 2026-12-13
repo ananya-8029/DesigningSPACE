@@ -1,10 +1,10 @@
 # DesigningSPACE project log
 
-**Last updated 14 December 2026 · Local editor implemented, browser checks pending**
+**Last updated 14 December 2026 · Local database and board API implemented**
 
 ## 30-second recap
 
-We built a React and SVG whiteboard for freehand system design. Each drawing gesture becomes an editable object. The editor saves one board in the browser and exports SVG. Our next goal is to synchronize objects and cursors between two browsers.
+We built a React and SVG whiteboard for freehand system design. It autosaves a browser draft and supports explicit saves to a Python and SQLite API. Board versions protect against stale database writes. Live synchronization is still planned.
 
 ## Step by step
 
@@ -52,17 +52,26 @@ We proposed starting with structured diagrams because services and connections m
 
 **Interview takeaway** — Pointer positions are measured on screen. Subtracting the pan offset and dividing by zoom gives the board coordinates. Saving these coordinates lets two users eventually view the same drawing at different zoom levels.
 
-**Next** — Complete the browser walkthrough, then synchronize objects by ID. Keep local camera position and undo history separate from shared objects.
+### 05 · Pencil cursor and local persistence
+
+**14 December 2026**
+
+1. The initial editor worked in the user's browser. Added a pencil cursor only for Pen, with its hotspot at the tip.
+2. Used Python's standard library and SQLite for local development because PostgreSQL, Docker and the proposed Node database dependencies were unavailable. The original Express and Prisma design remains a proposal.
+3. Added create, list, read, update and delete routes. Connected them to the Boards dialog and preserved browser autosave for drafts. Database saves are explicit.
+4. Verified three model tests and two HTTP tests covering restart persistence, validation, updates, stale versions and deletion. Verified the bundled editor and API list over localhost. Vite subprocess creation was blocked by Windows, so the build used esbuild directly. The new browser interactions still need a visual check.
+
+**Interview takeaway** — Optimistic concurrency control checks the expected version in the SQL write itself. A stale save returns HTTP 409 so the editor can preserve the draft. This detects conflicts but does not merge simultaneous edits.
 
 ## Fastest path to a working demo
 
-Use two local browser sessions until access control is ready. Replace single-board local storage with a shared document when introducing collaboration.
+Use two local browser sessions until access control is ready. Keep the camera and undo history local when introducing collaboration.
 
 | Step | Build | How we’ll verify it |
 | --- | --- | --- |
 | 04 | Single-board editor | Rename and move the example services. Sketch a cache, add an arrow and a label, reload and export. |
-| 05 | Live editing and cursors | Open the same board twice. Rename a node in one window while moving it in the other. Both windows must show both changes. |
-| 06 | Persistent storage | Wait for save confirmation, close both windows, restart the server and reopen the board. Check labels, positions and connections. |
+| 05 | Persistent storage | Save from Boards, restart the server and reopen the board. Check labels, positions and connections. |
+| 06 | Live editing and cursors | Open the same board twice. Rename a node in one window while moving it in the other. Both windows must show both changes. |
 
 **First demo milestone** — Steps 04–06 pass together. Record a short walkthrough and the test results here.
 

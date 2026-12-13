@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client'
 import {Art,Icon} from './Art'
 import {blank,sample,ink,point,zoom,frame,history} from './model'
 import './style.css'
+import Boards from './Boards'
+import pencil from './pencil.svg'
 
 const tools={Select:'V',Pan:'H',Pen:'P',Rectangle:'R',Ellipse:'O',Arrow:'A',Text:'T',Eraser:'E'}
 const colors=[ink,'#fa673e','#d63869','#7052bf','#356be1','#13866a']
@@ -15,7 +17,13 @@ function Button({name,title=name,active,children,...props}){
   return <button title={title} aria-label={title} className={active?'active':''} {...props}><Icon name={name}/>{children}</button>
 }
 function App(){
-  const [{past,now,future},commit]=useReducer(history,null,()=>({past:[],now:load(),future:[]}))
+  const [session,setSession]=useState(()=>({initial:load(),index:0}))
+  return <Editor key={session.index} initial={session.initial}
+    open={initial=>setSession({initial,index:session.index+1})}/>
+}
+function Editor({initial,open}){
+  const [source,setSource]=useState(initial.source)
+  const [{past,now,future},commit]=useReducer(history,{past:[],now:{name:initial.name,items:initial.items},future:[]})
   const [tool,setTool]=useState('Select')
   const [style,setStyle]=useState({color:ink,width:3})
   const [view,setView]=useState({x:0,y:0,z:1})
@@ -59,9 +67,9 @@ function App(){
     setBox(selected?art.current.querySelector('[data-id="'+selected+'"]')?.getBBox():null)
   },[selected,now,draft])
   useEffect(()=>{
-    try{localStorage.setItem(key,JSON.stringify(now));setSaved(true)}
+    try{localStorage.setItem(key,JSON.stringify({...now,source}));setSaved(true)}
     catch{setSaved(false)}
-  },[now])
+  },[now,source])
   useEffect(()=>{
     function down(e){
       if(e.target.tagName==='INPUT'||drag.current)return
@@ -142,7 +150,7 @@ function App(){
     setTimeout(()=>URL.revokeObjectURL(a.href),1000)
   }
   return <>
-    <svg className="paper" aria-label="Whiteboard" style={{cursor:tool==='Pan'?'grab':tool==='Select'?'default':'crosshair',backgroundPosition:view.x+'px '+view.y+'px',backgroundSize:24*view.z+'px '+24*view.z+'px'}}
+    <svg className="paper" aria-label="Whiteboard" style={{cursor:tool==='Pen'?`url("${pencil}") 2 26, crosshair`:tool==='Pan'?'grab':tool==='Select'?'default':'crosshair',backgroundPosition:view.x+'px '+view.y+'px',backgroundSize:24*view.z+'px '+24*view.z+'px'}}
       onDoubleClick={()=>{if(tool==='Select'&&target?.text)setEdit(target)}}
       onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
       onWheel={e=>{if(!drag.current)changeZoom(Math.exp(-e.deltaY*.001),e.clientX,e.clientY)}}>
@@ -159,10 +167,9 @@ function App(){
         onBlur={e=>{const name=e.target.value.trim()||blank.name;e.target.value=name;if(name!==now.name)commit({...now,name})}}
         onKeyDown={e=>{if(e.key==='Enter')e.target.blur()}}/>
       <small role="status">{saved?'Saved locally':'Unsaved'}</small>
+      <Boards board={now} source={source} onSave={setSource} onOpen={open}/>
       <Button name="New" title="Clear for a new board" onClick={()=>{
-        if(confirm('Replace this board? Export first to keep a copy.')){
-          choose('Select');commit(blank);setView({x:0,y:0,z:1})
-        }
+        if(confirm('Start a new draft? Save your current draft in Boards first to keep it.'))open(blank)
       }}><span>New</span></Button>
       <Button name="Export" title="Export SVG" disabled={!now.items.length} onClick={download}><span>Export</span></Button>
     </header>

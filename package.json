@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "api": "python -m backend.server",
+    "test:api": "python -m unittest backend.test_server",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

@@ -1,4 +1,12 @@
 *{box-sizing:border-box}
+dialog{width:min(490px,94vw);border:1px solid #ddd;border-radius:18px;padding:20px;color:inherit}
+dialog::backdrop{background:#25263355}
+dialog fieldset{border:none;margin:0;padding:0;min-width:0}
+dialog fieldset>button{display:inline-flex}
+dialog .saveBoard{background:#ff784f}
+.boardRow{display:flex;align-items:center;padding:6px 0;gap:4px}
+fieldset .boardRow{border-top:1px solid #eee}
+.boardRow>:first-child{flex:1;overflow-wrap:anywhere}
 body{font:14px 'Segoe UI',sans-serif;color:#252633;overflow:hidden}
 .paper{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;background:radial-gradient(#d8d6d1 1px,transparent 1.3px) #faf9f5}
 header,.brand,button,.dock,form{display:flex;align-items:center;gap:8px}
@@ -12,8 +20,8 @@ small{margin-left:auto;color:#60625f;white-space:nowrap}
 small:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#24966b;margin-right:7px}
 button{cursor:pointer;justify-content:center;height:38px;min-width:38px;padding:0 9px}
 button:disabled{opacity:.35;cursor:default}
-header button:last-child,form button:first-of-type{background:#252633;color:white;padding:0 17px}
-header button:last-child:hover,form button:first-of-type:hover{background:#484957}
+header>button:last-child,form button:first-of-type{background:#252633;color:white;padding:0 17px}
+header>button:last-child:hover,form button:first-of-type:hover{background:#484957}
 .dock,form{position:fixed;bottom:24px;gap:2px;background:white;border-radius:16px;padding:6px;border:1px solid #e4e2da;box-shadow:0 4px 16px #28261f0c,0 2px 4px #28261f08}
 nav.dock{left:24px;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;gap:5px}
 nav button{width:42px;height:42px}
