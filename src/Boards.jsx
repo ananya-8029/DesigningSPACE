@@ -68,6 +68,7 @@ export default function Boards({board,source,onSave,onOpen}){
         <p role="status">{busy?'Connecting…':message}</p>
         {list.map(row=><div className="boardRow" key={row.id}>
           <div>{row.name} · v{row.version}{row.id===source?.id?' (current)':''}</div>
+          <a href={'?board='+row.id} target="_blank" rel="noopener">Join live</a>
           <button onClick={()=>open(row)}>Open</button>
           <button onClick={()=>remove(row)}>Delete</button>
         </div>)}

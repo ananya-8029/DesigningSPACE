@@ -1,10 +1,10 @@
 # DesigningSPACE project log
 
-**Last updated 14 December 2026 · Local database and board API implemented**
+**Last updated 16 December 2026 · Local live editing implemented**
 
 ## 30-second recap
 
-We built a React and SVG whiteboard for freehand system design. It autosaves a browser draft and supports explicit saves to a Python and SQLite API. Board versions protect against stale database writes. Live synchronization is still planned.
+We built a React and SVG whiteboard with local drafts and shared editing on saved boards. WebSocket rooms relay cursor positions and previews. The Python server saves completed edits to SQLite before broadcasting them. Three connected test clients verified simultaneous editing and room isolation.
 
 ## Step by step
 
@@ -63,7 +63,21 @@ We proposed starting with structured diagrams because services and connections m
 
 **Interview takeaway** — Optimistic concurrency control checks the expected version in the SQL write itself. A stale save returns HTTP 409 so the editor can preserve the draft. This detects conflicts but does not merge simultaneous edits.
 
-## Fastest path to a working demo
+### 06 · Live editing and cursors
+
+**16 December 2026**
+
+1. Added Join live and Copy link for each saved board. Guests use a separate editor session so the original browser draft stays intact.
+2. Added WebSocket rooms, temporary cursor positions and stroke previews, and automatic reconnect. The server sends the saved board on join and reconnect.
+3. Split edits into add, remove, patch and rename operations. A single server orders updates. Yjs and WebSocket packages were unavailable offline, so this prototype uses a local Python WebSocket implementation. It does not merge offline work.
+4. Protected active sessions against whole-board replacement and deletion. Kept undo history local and removed entries that would overwrite a teammate's work.
+5. Passed five JavaScript tests and three Python tests, including real WebSocket connections, simultaneous move and rename, preview cleanup, room isolation, a large stroke, rejected stale changes and a reconnect. Direct esbuild bundling succeeded. Windows blocked the Vite subprocess and headless Chrome. The two-window visual walkthrough is pending.
+
+**Interview takeaway** — The connection transports messages. The merge rules determine whether edits survive. Sending only changed fields keeps a concurrent label edit when a collaborator moves a card. For the same field, server order decides which value wins.
+
+**Next** — Verify the browser walkthrough, then add authentication and enforce board roles on HTTP requests and WebSocket joins and edits.
+
+## First demo checklist
 
 Use two local browser sessions until access control is ready. Keep the camera and undo history local when introducing collaboration.
 

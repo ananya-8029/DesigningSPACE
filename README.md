@@ -1,6 +1,6 @@
 # DesigningSPACE
 
-A sketch-first whiteboard for developers working through system designs. The first release is a single-user React editor with an editable URL shortener example.
+A sketch-first whiteboard for developers working through system designs. Edit a private browser draft or join a saved board in a local WebSocket room.
 
 ## Run locally
 
@@ -15,7 +15,23 @@ In a second terminal run `npm run dev`. Open the local address Vite prints. Vite
 
 Alternatively, after `npm run build`, the API also serves the built editor at http://127.0.0.1:8787/. Browser drafts are separate on each origin.
 
-Use `npm test` for model tests and `npm run test:api` for HTTP tests with temporary databases.
+Use `npm test` for editor and merge tests and `npm run test:api` for HTTP and WebSocket tests with temporary databases.
+
+## Try live editing in two windows
+
+1. Start the API and frontend. In **Boards**, save your draft to the database or choose an existing board.
+2. Click **Join live** on the saved row. This opens a new tab using the database snapshot. The original draft remains separate.
+3. Choose **Copy link** and paste the address into another window on the same computer. Both windows should show two guests online.
+4. Move a card in one window while changing its label in the other. Try drawing a stroke, deleting it and undoing the deletion. Use different zoom levels to check cursor alignment.
+5. Wait for **Live** before closing. Reopen the link and check that the saved objects return. To see the result in the original draft window, reopen the board from the database.
+
+Live edits save automatically. Full-board replacement and deletion through REST return HTTP 409 while anyone is connected. The live client never writes to the browser draft. Links point to localhost and work only on the same computer.
+
+### How collaboration works
+
+The [live client](src/Live.jsx) joins `/api/live/{boardId}`. The [room](backend/live.py) sends a snapshot, then orders edits under a per-board lock. SQLite commits each accepted change before the server broadcasts it. A move changes coordinates and a rename changes text, so both can survive a concurrent edit. The last accepted update to a field wins. A deleted object rejects further patches.
+
+Cursors and partial drawing previews are temporary. Each guest has a local undo stack. Remote edits invalidate overlapping undo entries. Reconnection reloads the latest committed snapshot and resets undo history. Check your last gesture after an interruption because unconfirmed changes can be lost. Offline editing and distributed CRDT synchronization are outside this release.
 
 ## Try the editor
 
@@ -49,4 +65,4 @@ Updates increment the version. A stale update or delete returns HTTP 409. Save a
 - [Model](src/model.js) contains the example, zoom math, bounds and undo history.
 - [Project log](PROJECT_LOG.md) records decisions, checks and the collaboration roadmap.
 
-This is a local single-user service without authentication or shared sessions. Keep it on localhost.
+This local demo uses one Python process, guest identities and a small browser WebSocket transport. It has no access controls. Keep it on localhost.

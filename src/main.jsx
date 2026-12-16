@@ -5,6 +5,8 @@ import {blank,sample,ink,point,zoom,frame,history} from './model'
 import './style.css'
 import Boards from './Boards'
 import pencil from './pencil.svg'
+import {Live,LiveHeader,Cursors} from './Live'
+import {patch} from './changes'
 
 const tools={Select:'V',Pan:'H',Pen:'P',Rectangle:'R',Ellipse:'O',Arrow:'A',Text:'T',Eraser:'E'}
 const colors=[ink,'#fa673e','#d63869','#7052bf','#356be1','#13866a']
@@ -18,12 +20,16 @@ function Button({name,title=name,active,children,...props}){
 }
 function App(){
   const [session,setSession]=useState(()=>({initial:load(),index:0}))
+  const room=new URLSearchParams(location.search).get('board')
+  if(room&&/^[a-f0-9]{32}$/.test(room))return <Live room={room} Editor={Editor}/>
   return <Editor key={session.index} initial={session.initial}
     open={initial=>setSession({initial,index:session.index+1})}/>
 }
-function Editor({initial,open}){
+function Editor({initial,open,live}){
   const [source,setSource]=useState(initial.source)
-  const [{past,now,future},commit]=useReducer(history,{past:[],now:{name:initial.name,items:initial.items},future:[]})
+  const [local,dispatch]=useReducer(history,{past:[],now:{name:initial.name,items:initial.items},future:[]})
+  const {past,now,future}=live||local
+  const commit=live?.commit||dispatch
   const [tool,setTool]=useState('Select')
   const [style,setStyle]=useState({color:ink,width:3})
   const [view,setView]=useState({x:0,y:0,z:1})
@@ -41,12 +47,16 @@ function Editor({initial,open}){
     select(null)
     setTool(t)
   }
-  function saveItem(item){
+  function saveItem(item,original){
+    if(live){
+      const before=original||now.items.find(s=>s.id===item.id)
+      return commit(before?patch(before,item):{kind:'add',id:item.id,item})
+    }
     const exists=now.items.some(s=>s.id===item.id)
     commit({...now,items:exists?now.items.map(s=>s.id===item.id?item:s):[...now.items,item]})
   }
   function remove(id){
-    commit({...now,items:now.items.filter(s=>s.id!==id)})
+    commit(live?{kind:'remove',id}:{...now,items:now.items.filter(s=>s.id!==id)})
     select(null)
   }
   function update(patch){
@@ -67,9 +77,19 @@ function Editor({initial,open}){
     setBox(selected?art.current.querySelector('[data-id="'+selected+'"]')?.getBBox():null)
   },[selected,now,draft])
   useEffect(()=>{
+    if(live)return
     try{localStorage.setItem(key,JSON.stringify({...now,source}));setSaved(true)}
     catch{setSaved(false)}
   },[now,source])
+  useEffect(()=>{
+    if(live){
+      drag.current=null
+      preview(null)
+      select(null)
+      setEdit(null)
+      fit()
+    }
+  },[live?.id])
   useEffect(()=>{
     function down(e){
       if(e.target.tagName==='INPUT'||drag.current)return
@@ -114,6 +134,7 @@ function Editor({initial,open}){
     drag.current={x,y,mode,item:mode==='Select'?hit:item,pointer:e.pointerId,view}
   }
   function move(e){
+    live?.cursor(...point(e.clientX,e.clientY,view))
     const g=drag.current
     if(!g||g.pointer!==e.pointerId)return
     const [x,y]=point(e.clientX,e.clientY,g.view)
@@ -127,16 +148,18 @@ function Editor({initial,open}){
     else if(g.mode==='Pen')g.next={...s,d:(g.next||s).d+' L'+dx.toFixed(1)+' '+dy.toFixed(1)}
     else g.next={...s,dx,dy}
     preview(g.next)
+    live?.preview(g.next)
   }
   function finish(e){
     const g=drag.current
     if(!g||g.pointer!==e.pointerId)return
     if(e.type==='pointerup'){
       move(e)
-      if(g.next)saveItem(g.next)
+      if(g.next)saveItem(g.next,g.mode==='Select'?g.item:null)
       else if(g.mode==='Pen')saveItem(g.item)
     }
     drag.current=null
+    live?.preview(null)
     preview(null)
   }
   function download(){
@@ -159,18 +182,21 @@ function Editor({initial,open}){
           {items.map(s=><g key={s.id} data-id={s.id} cursor={tool==='Select'?'move':undefined}><Art item={s}/></g>)}
         </g>
         {box&&<rect x={box.x-6} y={box.y-6} width={box.width+12} height={box.height+12} rx="5" fill="none" stroke="#7052bf" strokeDasharray="5 3" pointerEvents="none"/>}
+        {live&&<Cursors peers={live.peers} scale={view.z}/>}
       </g>
     </svg>
     <header>
       <div className="brand"><b>✳</b><span>Designing<strong>SPACE</strong></span></div>
       <input aria-label="Board name" key={now.name} defaultValue={now.name} maxLength={50}
-        onBlur={e=>{const name=e.target.value.trim()||blank.name;e.target.value=name;if(name!==now.name)commit({...now,name})}}
+        onBlur={e=>{const name=e.target.value.trim()||blank.name;e.target.value=name;if(name!==now.name)commit(live?{kind:'rename',name}:{...now,name})}}
         onKeyDown={e=>{if(e.key==='Enter')e.target.blur()}}/>
+      {live?<LiveHeader live={live}/>:<>
       <small role="status">{saved?'Saved locally':'Unsaved'}</small>
       <Boards board={now} source={source} onSave={setSource} onOpen={open}/>
       <Button name="New" title="Clear for a new board" onClick={()=>{
         if(confirm('Start a new draft? Save your current draft in Boards first to keep it.'))open(blank)
       }}><span>New</span></Button>
+      </>}
       <Button name="Export" title="Export SVG" disabled={!now.items.length} onClick={download}><span>Export</span></Button>
     </header>
     <nav className="dock">{Object.entries(tools).map(([t,k])=>
@@ -194,7 +220,7 @@ function Editor({initial,open}){
     {edit&&<form onSubmit={e=>{
       e.preventDefault()
       const text=e.target.elements.label.value.trim()
-      if(text)saveItem({...edit,text})
+      if(text)saveItem({...edit,text},edit.text?edit:null)
       setEdit(null);choose('Select')
     }}>
       <input name="label" autoFocus aria-label="Label" placeholder="Enter text" defaultValue={edit.text} maxLength={100} onKeyDown={e=>{if(e.key==='Escape')setEdit(null)}}/>

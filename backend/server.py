@@ -4,6 +4,8 @@ import mimetypes
 import re
 import sqlite3
 import uuid
+from collections import defaultdict
+from .live import Room
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -88,6 +90,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def route(self, db):
         path = urlsplit(self.path).path
+        live = re.fullmatch(r"/api/live/([0-9a-f]{32})", path)
+        if live and self.command == "GET":
+            key = live[1]
+            return self.server.rooms[key].join(self, db, key, valid_items, LIMIT)
         if self.command == "GET" and (path == "/" or re.fullmatch(r"/assets/[\w.-]+", path)):
             file = DIST / ("index.html" if path == "/" else path[1:])
             if not file.is_file():
@@ -130,8 +136,16 @@ class Handler(BaseHTTPRequestHandler):
             name = data.get("name")
             if not isinstance(name, str) or not 1 <= len(name.strip()) <= 50 or not valid_items(data.get("items")):
                 return self.reply(400, {"error": "Invalid board name or drawing objects"})
-            items = json.dumps(data["items"], allow_nan=False)
+        room = self.server.rooms[board_id]
+        with room.lock:
+            if room.members:
+                return self.reply(409, {"error": "Live session active. Join it or save a copy."})
+            self.write_board(db, board_id, method, version, data)
 
+    def write_board(self, db, board_id, method, version, data):
+        if method != "DELETE":
+            name = data["name"]
+            items = json.dumps(data["items"], allow_nan=False)
         # Compare and write in one statement so concurrent clients cannot both win.
         with db:
             if method == "POST":
@@ -158,6 +172,7 @@ def create_server(path=DATABASE, port=8787):
     initialize(path)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.path = path
+    server.rooms = defaultdict(Room)
     return server
 
 

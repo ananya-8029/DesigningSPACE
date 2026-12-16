@@ -1,4 +1,9 @@
 *{box-sizing:border-box}
+.presence{margin-left:auto;font-size:13px;color:#17614d;background:#ddf6e9;border-radius:20px;padding:7px 12px}
+.boardRow a,header a,.joining a{color:#6341b0;font-weight:600;white-space:nowrap}
+.joining{text-align:center;margin:25vh auto}
+.paused{position:fixed;inset:0;background:#ffffffda;display:grid;place-items:center;font-weight:600}
+@media(max-width:520px){.presence{font-size:11px;padding:4px}header:has(.presence) .brand{display:none}}
 dialog{width:min(490px,94vw);border:1px solid #ddd;border-radius:18px;padding:20px;color:inherit}
 dialog::backdrop{background:#25263355}
 dialog fieldset{border:none;margin:0;padding:0;min-width:0}
